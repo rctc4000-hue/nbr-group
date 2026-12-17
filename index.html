@@ -162,12 +162,23 @@ async function loadProducts() {
     if (rows.length < 2) throw new Error("পণ্যের সারি পাওয়া যায়নি");
     const headers = rows[0].map(norm);
     const positions = Object.fromEntries(headers.map((h, i) => [h, i]));
-    const get = (r, key) => positions[key] === undefined ? "" : String(r[positions[key]] || "").trim();
+    const aliases = {
+      productname: ["productname", "name", "পণ্যেরনাম"],
+      price: ["price", "দাম", "মূল্য"],
+      description: ["description", "বিবরণ"],
+      imageurl: ["imageurl", "image", "ছবিরলিংক"],
+      category: ["category", "ক্যাটাগরি", "শ্রেণি"],
+      status: ["status", "অবস্থা"]
+    };
+    const get = (r, key) => {
+      const col = (aliases[key] || [key]).find(k => positions[k] !== undefined);
+      return col === undefined ? "" : String(r[positions[col]] || "").trim();
+    };
     PRODUCTS = rows.slice(1).map(r => ({
       name: get(r, "productname"), price: get(r, "price"),
       description: get(r, "description"), image: get(r, "imageurl"),
       category: get(r, "category"), status: get(r, "status")
-    })).filter(p => p.name && (!p.status || /^active$/i.test(p.status)));
+    })).filter(p => p.name); // Status values may be Bengali (e.g. স্টকে আছে); show every named product.
     renderProducts();
   } catch (e) {
     grid.textContent = "পণ্য লোড করা যায়নি। CSV লিংক ও প্রথম সারির কলামগুলোর নাম পরীক্ষা করুন।";
