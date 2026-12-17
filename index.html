@@ -25,8 +25,8 @@ section{padding:65px 0}.section-head{text-align:center;margin-bottom:30px}.secti
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.feature{background:var(--cream);border-radius:16px;padding:22px;text-align:center}.feature b{display:block;color:var(--green);font-size:18px;margin:8px}
 .products{background:#f7faf8}.product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .product{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 6px 24px #153e2b0d;border:1px solid #e8eee9}
-.product-img{height:175px;background:linear-gradient(135deg,#e9f4ec,#fff4d8);display:grid;place-items:center;font-size:58px}
-.product-body{padding:18px}.product-body h3{margin:0 0 5px;font-size:19px}.product-body p{margin:0 0 12px;color:var(--muted);font-size:14px}.price{font-weight:900;color:var(--green);font-size:20px;margin-bottom:12px}
+.product-img{height:175px;background:linear-gradient(135deg,#e9f4ec,#fff4d8);display:grid;place-items:center;font-size:58px;overflow:hidden}.product-img img{width:100%;height:100%;object-fit:cover}
+.product-body{padding:18px}.product-body h3{margin:0 0 5px;font-size:19px}.product-body p{margin:0 0 12px;color:var(--muted);font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.price{font-weight:900;color:var(--green);font-size:20px;margin-bottom:12px}
 .about-grid{display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}.about-card{background:var(--cream);padding:30px;border-radius:20px}.about-card h2{color:var(--dark);font-size:30px;margin-top:0}
 .contact{background:var(--dark);color:#fff}.contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:25px;align-items:center}.contact h2{font-size:32px;margin:0 0 10px}.contact p{color:#d4e3da}
 footer{background:#0b241b;color:#d3e0d8;padding:22px 0;text-align:center;font-size:13px}
@@ -77,30 +77,107 @@ footer{background:#0b241b;color:#d3e0d8;padding:22px 0;text-align:center;font-si
 <button class="btn cartbar" onclick="sendOrder()">অর্ডার পাঠান (<span id="cartCount">0</span>)</button>
 
 <script>
-// নিজের পণ্য যোগ/পরিবর্তন করতে এই তালিকাটি সম্পাদনা করুন।
-const WHATSAPP_NUMBER = "8801866448305"; // বাংলাদেশের নম্বর, শুরুতে 880
-const PRODUCTS = [
- {name:"সোনপাপড়ি",price:10,description:"মিষ্টি ও মজাদার খাবার",emoji:"🍬"},
- {name:"পণ্য ২",price:0,description:"এখানে পণ্যের সংক্ষিপ্ত বিবরণ লিখুন",emoji:"🛍️"},
- {name:"পণ্য ৩",price:0,description:"এখানে পণ্যের সংক্ষিপ্ত বিবরণ লিখুন",emoji:"🎁"}
-];
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR5CbRw7b7xCjrtNTfc-GfqI_JOwRkrQNlqf_t7AYooVEr3Z3COJwIFzUn32KrRdAy8vvha9ElgCEfy/pub?gid=0&single=true&output=csv";
+const WHATSAPP_NUMBER = "8801866448305";
+let PRODUCTS = [];
 let cart = {};
-function renderProducts(){
- const grid=document.getElementById("productGrid");
- grid.innerHTML=PRODUCTS.map((p,i)=>`<article class="product"><div class="product-img">${p.emoji}</div><div class="product-body"><h3>${p.name}</h3><p>${p.description}</p><div class="price">${p.price>0?`৳ ${p.price}`:"দাম জানতে যোগাযোগ করুন"}</div><button class="btn" onclick="addToCart(${i})">অর্ডারে যোগ করুন</button></div></article>`).join("");
+
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], next = text[i + 1];
+    if (ch === '"' && quoted && next === '"') { cell += '"'; i++; }
+    else if (ch === '"') quoted = !quoted;
+    else if (ch === ',' && !quoted) { row.push(cell); cell = ""; }
+    else if ((ch === '\n' || ch === '\r') && !quoted) {
+      if (ch === '\r' && next === '\n') i++;
+      row.push(cell); cell = "";
+      if (row.some(v => v.trim())) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some(v => v.trim())) rows.push(row);
+  return rows;
 }
-function addToCart(i){cart[i]=(cart[i]||0)+1;updateCart();alert(PRODUCTS[i].name+" অর্ডার তালিকায় যোগ হয়েছে।");}
-function updateCart(){document.getElementById("cartCount").textContent=Object.values(cart).reduce((a,b)=>a+b,0);}
-function sendOrder(){
- const ids=Object.keys(cart);
- if(!ids.length){alert("আগে অন্তত একটি পণ্য অর্ডারে যোগ করুন।");return;}
- let lines=ids.map(i=>`${PRODUCTS[i].name} — ${cart[i]} টি`).join("\n");
- let msg=`আসসালামু আলাইকুম, NBR Group থেকে অর্ডার করতে চাই:\n${lines}\n\nআমার সঙ্গে যোগাযোগ করে অর্ডারটি নিশ্চিত করুন।`;
- window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`,"_blank");
+function norm(s) {
+  return String(s || "").replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s_-]+/g, "");
 }
-document.getElementById("contactWhatsApp").href=`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("আসসালামু আলাইকুম, NBR Group সম্পর্কে জানতে চাই।")}`;
-document.getElementById("year").textContent=new Date().getFullYear();
-renderProducts();
+function safeImageUrl(value) {
+  try {
+    const u = new URL(String(value || "").trim());
+    return ["https:", "http:"].includes(u.protocol) ? u.href : "";
+  } catch { return ""; }
+}
+function renderProducts() {
+  const grid = document.getElementById("productGrid");
+  grid.replaceChildren();
+  if (!PRODUCTS.length) {
+    const msg = document.createElement("p");
+    msg.textContent = "এখনো কোনো পণ্য পাওয়া যায়নি। Google Sheet-এর তথ্য পরীক্ষা করুন।";
+    grid.appendChild(msg); return;
+  }
+  PRODUCTS.forEach((p, i) => {
+    const card = document.createElement("article"); card.className = "product";
+    const visual = document.createElement("div"); visual.className = "product-img";
+    const imageUrl = safeImageUrl(p.image);
+    if (imageUrl) {
+      const img = document.createElement("img"); img.src = imageUrl;
+      img.alt = p.name; img.loading = "lazy";
+      img.onerror = () => { visual.textContent = "🛍️"; };
+      visual.appendChild(img);
+    } else visual.textContent = "🛍️";
+    const body = document.createElement("div"); body.className = "product-body";
+    const name = document.createElement("h3"); name.textContent = p.name;
+    const desc = document.createElement("p"); desc.textContent = p.description || p.category || "";
+    const price = document.createElement("div"); price.className = "price";
+    const amount = Number(String(p.price || "").replace(/[^\d.]/g, ""));
+    price.textContent = amount > 0 ? `৳ ${amount}` : "দাম জানতে যোগাযোগ করুন";
+    const btn = document.createElement("button"); btn.className = "btn";
+    btn.textContent = "অর্ডারে যোগ করুন"; btn.addEventListener("click", () => addToCart(i));
+    body.append(name, desc, price, btn); card.append(visual, body); grid.appendChild(card);
+  });
+}
+function addToCart(i) {
+  cart[i] = (cart[i] || 0) + 1; updateCart();
+  alert(PRODUCTS[i].name + " অর্ডার তালিকায় যোগ হয়েছে।");
+}
+function updateCart() {
+  document.getElementById("cartCount").textContent = Object.values(cart).reduce((a,b) => a+b, 0);
+}
+function sendOrder() {
+  const ids = Object.keys(cart);
+  if (!ids.length) { alert("আগে অন্তত একটি পণ্য অর্ডারে যোগ করুন।"); return; }
+  const lines = ids.map(i => `${PRODUCTS[i].name} — ${cart[i]} টি`).join("\n");
+  const msg = `আসসালামু আলাইকুম, NBR Group থেকে অর্ডার করতে চাই:\n${lines}\n\nআমার সঙ্গে যোগাযোগ করে অর্ডারটি নিশ্চিত করুন।`;
+  window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+}
+async function loadProducts() {
+  const grid = document.getElementById("productGrid");
+  grid.textContent = "Google Sheet থেকে পণ্য লোড হচ্ছে...";
+  try {
+    const response = await fetch(SHEET_CSV_URL, {cache: "no-store"});
+    if (!response.ok) throw new Error("CSV পাওয়া যায়নি");
+    const rows = parseCSV(await response.text());
+    if (rows.length < 2) throw new Error("পণ্যের সারি পাওয়া যায়নি");
+    const headers = rows[0].map(norm);
+    const positions = Object.fromEntries(headers.map((h, i) => [h, i]));
+    const get = (r, key) => positions[key] === undefined ? "" : String(r[positions[key]] || "").trim();
+    PRODUCTS = rows.slice(1).map(r => ({
+      name: get(r, "productname"), price: get(r, "price"),
+      description: get(r, "description"), image: get(r, "imageurl"),
+      category: get(r, "category"), status: get(r, "status")
+    })).filter(p => p.name && (!p.status || /^active$/i.test(p.status)));
+    renderProducts();
+  } catch (e) {
+    grid.textContent = "পণ্য লোড করা যায়নি। CSV লিংক ও প্রথম সারির কলামগুলোর নাম পরীক্ষা করুন।";
+    console.error(e);
+  }
+}
+document.getElementById("contactWhatsApp").href =
+  `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("আসসালামু আলাইকুম, NBR Group সম্পর্কে জানতে চাই।")}`;
+document.getElementById("year").textContent = new Date().getFullYear();
+loadProducts();
 </script>
 </body>
 </html>
